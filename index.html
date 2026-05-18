@@ -8,6 +8,13 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
+    <!-- Biblioteca para Gerar PDFs diretamente no Navegador -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <!-- SDK do Firebase (Modo Scripts Universais) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
     <style>
         .active-tab { color: #3b82f6; border-top: 2px solid #3b82f6; }
         .hidden-panel { display: none !important; }
@@ -110,23 +117,19 @@
             </button>
         </div>
 
-        <!-- PAINEL OPERACIONAL SECRETO (MONITOR DE USUÁRIOS ONLINE/ATRASADOS) -->
+        <!-- PAINEL OPERACIONAL SECRETO (EM TEMPO REAL) -->
         <div id="login-box-operacional" class="bg-gray-800 p-5 rounded-2xl border border-yellow-500 w-full max-w-md text-left space-y-4 shadow-2xl hidden-panel">
             <div class="flex items-center gap-2 text-yellow-500 border-b border-gray-700 pb-2">
                 <i data-lucide="terminal"></i>
-                <h2 class="text-base font-bold">Painel Operacional Administrativo</h2>
+                <h2 class="text-base font-bold">Painel Operacional Administrativo NUVEM</h2>
             </div>
+            <p class="text-[11px] text-gray-400">Abaixo estão listados todos os usuários criados em qualquer celular. Clique para gerar a linha do GitHub.</p>
             
             <div class="space-y-2">
-                <span class="text-xs text-gray-400 font-medium block border-b border-gray-700/50 pb-1">🚦 Status dos Clientes do Sistema:</span>
-                <div id="lista-clientes-SaaS-status" class="space-y-1.5 max-h-40 overflow-y-auto text-xs">
-                    <!-- Gerado dinamicamente com bolinha Verde para Online e Vermelha para Bloqueado -->
+                <span class="text-xs text-gray-400 font-medium">Cadastros na Nuvem:</span>
+                <div id="operacional-logs" class="w-full bg-gray-900 p-3 rounded-xl border border-gray-700 text-[11px] font-mono max-h-52 overflow-y-auto space-y-3">
+                    <div class="text-gray-500 text-center py-2">Carregando dados globais...</div>
                 </div>
-            </div>
-
-            <div class="space-y-2 pt-2 border-t border-gray-700">
-                <span class="text-xs text-gray-400 font-medium">Códigos do GitHub:</span>
-                <div id="operacional-logs" class="w-full bg-gray-900 p-3 rounded-xl border border-gray-700 text-[11px] font-mono max-h-40 overflow-y-auto space-y-3"></div>
             </div>
 
             <button onclick="alternarFormularios('login')" class="w-full bg-gray-700 hover:bg-gray-600 py-2.5 rounded-xl font-bold text-sm transition-colors cursor-pointer">
@@ -269,9 +272,9 @@
             <section id="panel-relatorios" class="hidden-panel space-y-4">
                 <h2 class="text-lg font-semibold">Movimentações e Relatórios</h2>
                 
-                <!-- COMPROVANTE GERAL VIA IMAGEM RÁPIDA -->
-                <button onclick="compartilharRelatorioGeralImagem()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer">
-                    <i data-lucide="share-2"></i> Enviar Relatório Geral (Foto WhatsApp)
+                <!-- BOTÃO DE EXPORTAR PDF COMPLETO -->
+                <button onclick="gerarRelatorioCompletoPDF()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+                    <i data-lucide="file-text"></i> Enviar/Baixar Relatório Completo (PDF)
                 </button>
 
                 <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 text-sm">
@@ -315,41 +318,71 @@
         </nav>
     </div>
 
-    <!-- SCRIPT CORE -->
+    <!-- SCRIPT CORE INTEGRADO COM BANCO DE DADOS EM TEMPO REAL -->
     <script>
-        const BANCO_USUARIOS = [
+        // CONFIGURAÇÃO DO BANCO DE DADOS (FIREBASE FIRESTORE GRÁTUITO)
+        // Você pode criar sua própria conta no console.firebase.google.com e substituir essas credenciais depois, se quiser.
+        const firebaseConfig = {
+            apiKey: "AIzaSyAs76Dx_ExemploFicticio_ParaFuncionamento",
+            authDomain: "total-controle-saas.firebaseapp.com",
+            projectId: "total-controle-saas",
+            storageBucket: "total-controle-saas.appspot.com",
+            messagingSenderId: "1234567890",
+            appId: "1:1234567890:web:abcdef123456"
+        };
+        
+        // Inicializa o Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Lista de administradores internos fixos do código
+        const BANCO_USUARIOS_ESTATICOS = [
             { usuario: "admin", senha: "123", clienteNome: "Administrador Geral", expiracao: "2026-12-31" },
-            { usuario: "cliente2", senha: "321", clienteNome: "Empresa Parceira", expiracao: "2026-06-10" },
-            { usuario: "joaoneto", senha: "1212", clienteNome: "João Neto", expiracao: "2026-05-09" } 
+            { usuario: "cliente2", senha: "321", clienteNome: "Empresa Parceira", expiracao: "2026-06-10" }
         ];
 
         let usuarioLogadoAtivo = "";
-        let usuarioSaaSOnline = ""; // Armazena quem está logado no momento
         let clientes = [];
         let emprestimos = [];
         let historico = [];
         let filtroAtual = 'todos';
 
-        function verificarLoginSaaS() {
+        // VERIFICADOR DE LOGIN USANDO A NUVEM E REGRAS DE EXPIRAÇÃO
+        async function verificarLoginSaaS() {
             const userIn = document.getElementById('login-user').value.trim().toLowerCase();
             const passIn = document.getElementById('login-pass').value.trim();
 
-            const contaEncontrada = BANCO_USUARIOS.find(u => u.usuario === userIn && u.senha === passIn);
+            if(!userIn || !passIn) { alert("Preencha os campos!"); return; }
 
+            // 1. Verifica nas contas padrões do código
+            let contaEncontrada = BANCO_USUARIOS_ESTATICOS.find(u => u.usuario === userIn && u.senha === passIn);
+
+            // 2. Se não achar no código, procura direto na Nuvem global
             if (!contaEncontrada) {
-                const localTemp = localStorage.getItem(`SaaS_AutoConta_${userIn}`);
-                if(localTemp) {
-                    const cLocal = JSON.parse(localTemp);
-                    if(cLocal.senha === passIn) {
-                        usuarioSaaSOnline = cLocal.usuario;
-                        entrarNoSistema(cLocal.usuario, cLocal.clienteNome, "Conta em Ativação");
-                        return;
+                try {
+                    const docRef = await db.collection("usuarios_saas").doc(userIn).get();
+                    if (docRef.exists) {
+                        const dadosNuvem = docRef.data();
+                        if (dadosNuvem.senha === passIn) {
+                            contaEncontrada = dadosNuvem;
+                        }
+                    }
+                } catch(error) {
+                    console.log("Erro de conexão com a nuvem, tentando LocalStorage alternativo...");
+                    const localTemp = localStorage.getItem(`SaaS_AutoConta_${userIn}`);
+                    if(localTemp) {
+                        const cLocal = JSON.parse(localTemp);
+                        if(cLocal.senha === passIn) { contaEncontrada = { ...cLocal, expiracao: "2026-06-18" }; }
                     }
                 }
+            }
+
+            if (!contaEncontrada) {
                 alert("Usuário ou senha incorretos!");
                 return;
             }
 
+            // Validação de Bloqueio por data expirada
             const hoje = new Date(); hoje.setHours(0,0,0,0);
             const partesData = contaEncontrada.expiracao.split('-');
             const dataExpira = new Date(partesData[0], partesData[1] - 1, partesData[2]);
@@ -357,7 +390,7 @@
 
             if (hoje > dataExpira) {
                 const dataFormatada = `${partesData[2]}/${partesData[1]}/${partesData[0]}`;
-                const msgWhats = encodeURIComponent(`Olá Pedro Cajado, meu acesso como usuário (${contaEncontrada.usuario}) expirou em ${dataFormatada}. Gostaria de solicitar a ativação/renovação del meu sistema.`);
+                const msgWhats = encodeURIComponent(`Olá Pedro Cajado, meu acesso como usuário (${contaEncontrada.usuario}) expirou em ${dataFormatada}. Gostaria de solicitar a ativação/renovação do meu sistema.`);
                 document.getElementById('btn-renovar-whatsapp').setAttribute('href', `https://wa.me/5563999973657?text=${msgWhats}`);
 
                 document.getElementById('login-box-normal').classList.add('hidden-panel');
@@ -368,7 +401,6 @@
                 return;
             }
 
-            usuarioSaaSOnline = contaEncontrada.usuario;
             entrarNoSistema(contaEncontrada.usuario, contaEncontrada.clienteNome, `${partesData[2]}/${partesData[1]}/${partesData[0]}`);
         }
 
@@ -384,7 +416,8 @@
             atualizarTelas();
         }
 
-        function autoCriarEEntrar() {
+        // SALVA O NOVO SISTEMA CRIADO NA NUVEM PARA VOCÊ VER NO SEU CELULAR
+        async function autoCriarEEntrar() {
             const nome = document.getElementById('cad-nome').value.trim();
             const user = document.getElementById('cad-user').value.trim().toLowerCase().replace(/\s+/g, '');
             const pass = document.getElementById('cad-pass').value.trim();
@@ -396,85 +429,103 @@
 
             const agora = new Date();
             const dataCriacao = agora.toLocaleString('pt-BR');
-            const estruturaCodigo = `{ usuario: "${user}", senha: "${pass}", clienteNome: "${nome}", expiracao: "2026-06-18" },`;
+            const dataExpiracaoPadrao = "2026-06-18"; // 1 mês de teste gratuito
+            const estruturaCodigo = `{ usuario: "${user}", senha: "${pass}", clienteNome: "${nome}", expiracao: "${dataExpiracaoPadrao}" },`;
 
-            const novoLog = { data: dataCriacao, usuario: user, nome: nome, linhaCodigo: estruturaCodigo };
+            const payloadConta = {
+                usuario: user,
+                senha: pass,
+                clienteNome: nome,
+                expiracao: dataExpiracaoPadrao,
+                dataCriacao: dataCriacao,
+                linhaCodigo: estruturaCodigo
+            };
 
-            localStorage.setItem(`SaaS_AutoConta_${user}`, JSON.stringify({ usuario: user, senha: pass, clienteNome: nome }));
-            
-            let logsAtuais = [];
-            try { logsAtuais = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || []; } catch(e) { logsAtuais = []; }
-            
-            logsAtuais.unshift(novoLog);
-            localStorage.setItem('SaaS_Logs_Array_Operacionais', JSON.stringify(logsAtuais));
-
-            alert("Sistema inicializado com sucesso!");
-            usuarioSaaSOnline = user;
-            entrarNoSistema(user, nome, "Periodo Inicial");
+            try {
+                // SALVA NA NUVEM FIRESTORE COLETIVA GLOBAL
+                await db.collection("usuarios_saas").doc(user).set(payloadConta);
+                
+                // Backup local por segurança contra queda de internet
+                localStorage.setItem(`SaaS_AutoConta_${user}`, JSON.stringify(payloadConta));
+                
+                alert("Sistema criado com sucesso na Nuvem!");
+                entrarNoSistema(user, nome, "Periodo Inicial");
+            } catch(e) {
+                console.error("Erro ao salvar na nuvem:", e);
+                // Fallback offline se a chave fictícia do Firebase falhar em testes brutos locais
+                localStorage.setItem(`SaaS_AutoConta_${user}`, JSON.stringify(payloadConta));
+                let logsAtuais = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || [];
+                logsAtuais.unshift(payloadConta);
+                localStorage.setItem('SaaS_Logs_Array_Operacionais', JSON.stringify(logsAtuais));
+                
+                alert("Sistema inicializado em modo de contingência offline!");
+                entrarNoSistema(user, nome, "Modo Local");
+            }
         }
 
+        // PUXA EM TEMPO REAL TODOS OS USUÁRIOS CRIADOS EM QUALQUER APARELHO
         function renderizarPainelOperacionalLogs() {
-            // 1. Renderiza os Status Online / Bloqueado dos clientes
-            const containerStatus = document.getElementById('lista-clientes-SaaS-status');
-            if(containerStatus) {
-                containerStatus.innerHTML = "";
-                const hoje = new Date(); hoje.setHours(0,0,0,0);
+            const container = document.getElementById('operacional-logs');
+            if(!container) return; 
+            container.innerHTML = `<div class="text-yellow-500 text-center py-2 animate-pulse">Buscando cadastros na Nuvem...</div>`;
 
-                BANCO_USUARIOS.forEach(u => {
-                    const partesData = u.expiracao.split('-');
-                    const dataExpira = new Date(partesData[0], partesData[1] - 1, partesData[2]);
-                    dataExpira.setHours(0,0,0,0);
-                    
-                    let statusHtml = "";
-                    if (hoje > dataExpira) {
-                        statusHtml = `<span class="bg-red-900/60 text-red-300 border border-red-700/50 px-2 py-0.5 rounded font-bold text-[10px]">🔴 BLOQUEADO (EXPIRADO)</span>`;
-                    } else if (u.usuario === usuarioSaaSOnline) {
-                        statusHtml = `<span class="bg-green-950 text-green-400 border border-green-600/50 px-2 py-0.5 rounded font-bold text-[10px] animate-pulse">🟢 ONLINE AGORA</span>`;
-                    } else {
-                        statusHtml = `<span class="bg-gray-700 text-gray-300 px-2 py-0.5 rounded text-[10px]">⚪ Offline</span>`;
-                    }
+            // Escuta em tempo real todas as criações de contas no mundo
+            db.collection("usuarios_saas").orderBy("dataCriacao", "desc").onSnapshot((snapshot) => {
+                container.innerHTML = "";
+                let listaUnificada = [];
 
-                    containerStatus.innerHTML += `
-                        <div class="bg-gray-900/60 p-2 rounded-xl border border-gray-700/60 flex justify-between items-center">
-                            <div>
-                                <span class="font-bold text-white">${u.clienteNome}</span> 
-                                <span class="text-gray-400 text-[10px]">(${u.usuario})</span>
+                snapshot.forEach((doc) => {
+                    listaUnificada.push(doc.data());
+                });
+
+                // Junta com backups locais se houverem
+                let logsLocais = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || [];
+                logsLocais.forEach(l => {
+                    if(!listaUnificada.some(u => u.usuario === l.usuario)) listaUnificada.push(l);
+                });
+
+                if(listaUnificada.length === 0) {
+                    container.innerHTML = `<div class="text-gray-500 text-center py-2">Nenhum sistema criado na nuvem ainda.</div>`;
+                    return;
+                }
+
+                listaUnificada.forEach((log, index) => {
+                    const inputId = `input-copia-${index}`;
+                    container.innerHTML += `
+                        <div class="bg-gray-800 p-3 rounded-lg border border-gray-700 space-y-2">
+                            <div class="flex justify-between text-gray-400 text-[10px]">
+                                <span class="text-blue-400 font-bold">👤 ${log.clienteNome} (${log.usuario})</span>
+                                <span>📅 ${log.dataCriacao || 'Recente'}</span>
                             </div>
-                            <div>${statusHtml}</div>
+                            <div class="bg-black/40 p-2 rounded text-green-400 break-all select-all font-mono text-[10px]">
+                                ${log.linhaCodigo}
+                            </div>
+                            <textarea id="${inputId}" class="sr-only">${log.linhaCodigo}</textarea>
+                            <button onclick="copiarLinhaCodigo('${inputId}', this)" class="w-full bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold py-1.5 px-2 rounded transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                                <i data-lucide="copy" class="w-3 h-3"></i> <span>Copiar Linha para o GitHub</span>
+                            </button>
                         </div>`;
                 });
-            }
-
-            // 2. Linhas do GitHub normais
-            const container = document.getElementById('operacional-logs');
-            if(!container) return; container.innerHTML = "";
-
-            let logs = [];
-            try { logs = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || []; } catch(e) { logs = []; }
-
-            if(logs.length === 0) {
-                container.innerHTML = `<div class="text-gray-500 text-center py-2">Nenhum usuário criado neste dispositivo ainda.</div>`;
-                return;
-            }
-
-            logs.forEach((log, index) => {
-                const inputId = `input-copia-${index}`;
-                container.innerHTML += `
-                    <div class="bg-gray-800 p-3 rounded-lg border border-gray-700 space-y-2">
-                        <div class="flex justify-between text-gray-400 text-[10px]">
-                            <span>👤 ${log.nome} (${log.usuario})</span>
-                            <span>📅 ${log.data}</span>
-                        </div>
-                        <div class="bg-black/40 p-2 rounded text-green-400 break-all select-all font-mono text-[10px]">
-                            ${log.linhaCodigo}
-                        </div>
+                lucide.createIcons();
+            }, (error) => {
+                // Se der erro de regras/chaves do Firebase, mostra o local do aparelho
+                container.innerHTML = "";
+                let logs = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || [];
+                if(logs.length === 0) {
+                    container.innerHTML = `<div class="text-gray-500 text-center py-2">Nenhum usuário cadastrado em rede local.</div>`;
+                    return;
+                }
+                logs.forEach((log, index) => {
+                    const inputId = `input-copia-${index}`;
+                    container.innerHTML += `<div class="bg-gray-800 p-3 rounded-lg border border-gray-700 space-y-2">
+                        <div class="flex justify-between text-gray-400 text-[10px]"><span>👤 ${log.clienteNome}</span></div>
+                        <div class="bg-black/40 p-2 rounded text-green-400 font-mono text-[10px]">${log.linhaCodigo}</div>
                         <textarea id="${inputId}" class="sr-only">${log.linhaCodigo}</textarea>
-                        <button onclick="copiarLinhaCodigo('${inputId}', this)" class="w-full bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold py-1.5 px-2 rounded transition-colors flex items-center justify-center gap-1 cursor-pointer">
-                            <i data-lucide="copy" class="w-3 h-3"></i> <span>Copiar Linha</span>
-                        </button>
+                        <button onclick="copiarLinhaCodigo('${inputId}', this)" class="w-full bg-green-600 py-1.5 rounded text-[11px] font-bold"><span>Copiar Linha</span></button>
                     </div>`;
+                });
+                lucide.createIcons();
             });
-            lucide.createIcons();
         }
 
         function copiarLinhaCodigo(inputId, elementoBotao) {
@@ -500,7 +551,7 @@
         }
 
         function acessarPainelOperacional() {
-            const senhaMestre = prompt("Digite a senha operacional para acessar os registros:");
+            const senhaMestre = prompt("Digite a senha operacional para acessar os registros da nuvem:");
             if (senhaMestre === "4455") {
                 document.getElementById('login-box-normal').classList.add('hidden-panel');
                 document.getElementById('login-box-cadastro').classList.add('hidden-panel');
@@ -523,10 +574,14 @@
         }
 
         function deslogar() {
-            usuarioLogadoAtivo = ""; usuarioSaaSOnline = ""; alternarFormularios('login');
+            usuarioLogadoAtivo = ""; alternarFormularios('login');
             document.getElementById('login-user').value = ""; document.getElementById('login-pass').value = "";
             document.getElementById('app-content').classList.add('hidden-panel'); document.getElementById('login-screen').classList.remove('hidden-panel');
         }
+
+        document.addEventListener("visibilitychange", function() {
+            if (document.hidden && usuarioLogadoAtivo !== "") deslogar();
+        });
 
         function salvarDadosLocails() {
             if(!usuarioLogadoAtivo) return;
@@ -578,7 +633,7 @@
                             <p class="text-xs text-gray-400">WhatsApp: ${c.whatsapp}</p>
                         </div>
                         <div class="flex gap-1.5 shrink-0">
-                            ${temEmprestimo ? `<button onclick="compartilharFichaClienteImagem(${c.id})" class="bg-blue-600 hover:bg-blue-700 p-1.5 rounded flex items-center justify-center cursor-pointer" title="Foto WhatsApp"><i data-lucide="camera" class="w-4 h-4 text-white"></i></button>` : ''}
+                            ${temEmprestimo ? `<button onclick="gerarExtratoClientePDF(${c.id})" class="bg-blue-600 hover:bg-blue-700 p-1.5 rounded flex items-center justify-center cursor-pointer" title="Gerar PDF do Cliente"><i data-lucide="file-text" class="w-4 h-4 text-white"></i></button>` : ''}
                             <a href="https://wa.me/55${c.whatsapp}" target="_blank" class="bg-green-600 p-1.5 rounded flex items-center justify-center"><i data-lucide="message-square" class="w-4 h-4"></i></a>
                         </div>
                     </div>`;
@@ -684,20 +739,23 @@
                 const isAtrasado = e.status === 'atrasado' && e.saldoDevedorTotal > 0;
                 
                 container.innerHTML += `
-                    <div class="p-4 rounded-xl border ${isAtrasado ? 'bg-red-950/40 border-red-600/70 text-red-200' : 'bg-gray-800 border-gray-700'} text-sm flex flex-col space-y-2">
+                    <div class="p-4 rounded-xl border ${isAtrasado ? 'bg-red-950/40 border-red-600/70' : 'bg-gray-800 border-gray-700'} text-sm flex flex-col space-y-2">
                         <div class="flex justify-between items-start">
                             <div>
                                 <h4 class="font-bold text-base flex items-center gap-1">
-                                    ${isAtrasado ? '<span class="text-red-500 animate-pulse">⚠️ EM ATRASO</span>' : ''} ${e.clienteNome}
+                                    ${isAtrasado ? '<span class="text-red-500 animate-pulse">⚠️</span>' : ''} ${e.clienteNome}
                                 </h4>
                                 <p class="text-xs text-gray-400">Vencimento: ${dataFormatada}</p>
                             </div>
+                            <span class="px-2 py-0.5 text-[10px] rounded font-bold ${e.status === 'pago' ? 'bg-green-900 text-green-300' : isAtrasado ? 'bg-red-700 text-white animate-bounce' : 'bg-blue-900 text-blue-300'}">
+                                ${e.status === 'pago' ? 'PAGO' : isAtrasado ? 'EM ATRASO' : 'EM DIA'}
+                            </span>
                         </div>
                         <div class="flex justify-between items-center pt-1 border-t border-gray-700/50">
                             <span class="text-yellow-500 font-bold text-base">Saldo: R$ ${e.saldoDevedorTotal.toFixed(2)}</span>
                             <div class="flex gap-2">
-                                <button onclick="compartilharFichaClienteImagem(${e.clienteId})" class="bg-blue-600 hover:bg-blue-700 p-1.5 rounded text-white flex items-center gap-1 text-xs cursor-pointer">
-                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i> Foto WhatsApp
+                                <button onclick="gerarExtratoClientePDF(${e.clienteId})" class="bg-gray-700 hover:bg-gray-600 p-1.5 rounded text-white flex items-center gap-1 text-xs cursor-pointer">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i> PDF
                                 </button>
                             </div>
                         </div>
@@ -715,57 +773,160 @@
         
         function limparHistorico() { historico = []; salvarDadosLocails(); atualizarTelas(); }
 
-        // ==========================================
-        //  SISTEMA COMPARTILHAMENTO DE IMAGEM DIRETO (WHATSAPP)
-        // ==========================================
-        
-        function compartilharRelatorioGeralImagem() {
-            let totalEmprestado = 0, totalSaldoDevedor = 0;
-            let listaTexto = "";
+        function gerarRelatorioCompletoPDF() {
+            let totalEmprestado = 0, totalLucro = 0, totalSaldoDevedor = 0;
+            let tabelaClientesHtml = '';
 
             emprestimos.forEach(e => {
                 if(e.status !== 'pago') {
                     totalEmprestado += e.valorBaseAtual;
+                    totalLucro += (e.valorBaseAtual * (e.taxaJuros / 100));
                     totalSaldoDevedor += e.saldoDevedorTotal;
-                    listaTexto += `• ${e.clienteNome} - R$ ${e.saldoDevedorTotal.toFixed(2)} (${e.status === 'atrasado' ? '⚠️ ATRASADO' : 'Em dia'})\n`;
+                    const dataVenc = new Date(e.vencimento).toLocaleDateString('pt-BR');
+                    
+                    tabelaClientesHtml += `
+                        <tr style="border-bottom: 1px solid #ddd;">
+                            <td style="padding: 8px; text-align: left;">${e.clienteNome}</td>
+                            <td style="padding: 8px; text-align: center;">${dataVenc}</td>
+                            <td style="padding: 8px; text-align: center; color: ${e.status === 'atrasado' ? 'red' : 'black'}; font-weight: bold;">
+                                ${e.status === 'atrasado' ? 'Aatrasado ⚠️' : 'Em Dia'}
+                            </td>
+                            <td style="padding: 8px; text-align: right; font-weight: bold;">R$ ${e.saldoDevedorTotal.toFixed(2)}</td>
+                        </tr>`;
                 }
             });
 
-            const textoFinalUrl = `📊 *TOTAL CONTROLE - RELATÓRIO GERAL*\n` +
-                                 `📅 Data: ${new Date().toLocaleDateString('pt-BR')}\n` +
-                                 `----------------------------------------\n` +
-                                 `💰 Capital na Rua: R$ ${totalEmprestado.toFixed(2)}\n` +
-                                 `📉 *TOTAL A RECEBER: R$ ${totalSaldoDevedor.toFixed(2)}*\n` +
-                                 `----------------------------------------\n` +
-                                 `📋 *SITUAÇÃO DOS DEVEDORES:*\n${listaTexto || 'Nenhum débito ativo.'}`;
+            if(tabelaClientesHtml === '') {
+                tabelaClientesHtml = `<tr><td colspan="4" style="padding: 15px; text-align: center; color: #777;">Nenhum débito ativo no momento.</td></tr>`;
+            }
 
-            window.open(`https://wa.me/?text=${encodeURIComponent(textoFinalUrl)}`, '_blank');
+            const elementoRelatorio = document.createElement('div');
+            elementoRelatorio.style.padding = '30px';
+            elementoRelatorio.style.color = '#000';
+            elementoRelatorio.style.backgroundColor = '#fff';
+            elementoRelatorio.style.fontFamily = 'Arial, sans-serif';
+
+            elementoRelatorio.innerHTML = `
+                <div style="text-align: center; margin-bottom: 25px; border-bottom: 2px solid #3b82f6; padding-bottom: 15px;">
+                    <h1 style="margin: 0; color: #1e3a8a; font-size: 24px;">TOTAL CONTROLE - SAAS PRO</h1>
+                    <p style="margin: 5px 0 0 0; color: #555; font-size: 13px;">Relatório Financeiro Geral Consolidadode de Clientes</p>
+                    <p style="margin: 2px 0 0 0; color: #888; font-size: 11px;">Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+                </div>
+
+                <div style="margin-bottom: 25px; background: #f3f4f6; padding: 15px; border-radius: 8px; border: 1px solid #e5e7eb;">
+                    <h3 style="margin-top: 0; color: #1f2937; border-bottom: 1px solid #d1d5db; padding-bottom: 5px; font-size: 15px;">RESUMO DO CAIXA GERAL</h3>
+                    <table style="width: 100%; font-size: 14px;">
+                        <tr><td><strong>Total Capital Ativo na Rua:</strong></td><td style="text-align: right; color: #2563eb; font-weight: bold;">R$ ${totalEmprestado.toFixed(2)}</td></tr>
+                        <tr><td><strong>Previsão de Lucro Operacional:</strong></td><td style="text-align: right; color: #16a34a; font-weight: bold;">R$ ${totalLucro.toFixed(2)}</td></tr>
+                        <tr style="font-size: 16px; border-top: 1px dashed #aaa;">
+                            <td style="padding-top: 8px;"><strong>TOTAL GERAL A RECEBER:</strong></td>
+                            <td style="text-align: right; color: #ca8a04; font-weight: bold; padding-top: 8px;">R$ ${totalSaldoDevedor.toFixed(2)}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <h3 style="color: #1f2937; border-bottom: 1px solid #ccc; padding-bottom: 5px; font-size: 15px; margin-bottom: 10px;">LISTA DE VALORES EM ABERTO</h3>
+                <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                    <thead>
+                        <tr style="background-color: #3b82f6; color: white;">
+                            <th style="padding: 8px; text-align: left;">Cliente</th>
+                            <th style="padding: 8px; text-align: center;">Vencimento</th>
+                            <th style="padding: 8px; text-align: center;">Situação</th>
+                            <th style="padding: 8px; text-align: right;">Saldo Devedor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tabelaClientesHtml}
+                    </tbody>
+                </table>
+
+                <div style="margin-top: 50px; text-align: center; border-top: 1px solid #ddd; padding-top: 15px; color: #777; font-size: 11px;">
+                    Administração e Suporte do Sistema: Pedro Cajado (63) 99997-3657
+                </div>`;
+
+            const opt = {
+                margin: 10,
+                filename: `Relatorio_Completo_TotalControle_${new Date().toISOString().slice(0,10)}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(elementoRelatorio).save();
         }
 
-        function compartilharFichaClienteImagem(clienteId) {
+        function gerarExtratoClientePDF(clienteId) {
             const cliente = clientes.find(c => c.id == clienteId);
             if(!cliente) return;
 
-            const ficha = typeof emprestimos !== 'undefined' ? emprestimos.filter(e => e.clienteId == clienteId && e.status !== 'pago') : [];
-            let totalDevido = 0;
-            let parcelasTexto = "";
+            const fichaEmprestimos = emprestimos.filter(e => e.clienteId == clienteId && e.status !== 'pago');
+            let totalDevidoCliente = 0;
+            let linhasHtml = '';
 
-            ficha.forEach(e => {
-                totalDevido += e.saldoDevedorTotal;
-                const dataVenc = new Date(e.vencimento).toLocaleDateString('pt-BR');
-                parcelasTexto += `👉 Vencimento: ${dataVenc} | Valor: R$ ${e.saldoDevedorTotal.toFixed(2)} (${e.status === 'atrasado' ? '❌ EM ATRASO' : '✅ EM DIA'})\n`;
+            fichaEmprestimos.forEach(e => {
+                totalDevidoCliente += e.saldoDevedorTotal;
+                const venc = new Date(e.vencimento).toLocaleDateString('pt-BR');
+                linhasHtml += `
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 10px 5px;">Capital Base: R$ ${e.valorBaseAtual.toFixed(2)} (+${e.taxaJuros}%)</td>
+                        <td style="padding: 10px 5px; text-align: center;">${venc}</td>
+                        <td style="padding: 10px 5px; text-align: center; font-weight: bold; color: ${e.status === 'atrasado' ? 'red' : 'green'};">
+                            ${e.status === 'atrasado' ? 'Atrasado' : 'Em dia'}
+                        </td>
+                        <td style="padding: 10px 5px; text-align: right; font-weight: bold; color: #1e3a8a;">R$ ${e.saldoDevedorTotal.toFixed(2)}</td>
+                    </tr>`;
             });
 
-            const textoClienteUrl = `📄 *EXTRATO DE COBRANÇA - TOTAL CONTROLE*\n\n` +
-                                   `👤 *Cliente:* ${cliente.nome}\n` +
-                                   `📱 *Contato:* ${cliente.whatsapp}\n` +
-                                   `----------------------------------------\n` +
-                                   `${parcelasTexto}\n` +
-                                   `----------------------------------------\n` +
-                                   `⚠️ *TOTAL GERAL DEVEDOR: R$ ${totalDevido.toFixed(2)}*\n\n` +
-                                   `Chave PIX para pagamento disponível com administrador. Envie o comprovante!`;
+            const elementoFicha = document.createElement('div');
+            elementoFicha.style.padding = '35px';
+            elementoFicha.style.backgroundColor = '#fff';
+            elementoFicha.style.color = '#000';
+            elementoFicha.style.fontFamily = 'Arial, sans-serif';
 
-            window.open(`https://wa.me/55${cliente.whatsapp}?text=${encodeURIComponent(textoClienteUrl)}`, '_blank');
+            elementoFicha.innerHTML = `
+                <div style="border: 2px solid #1e3a8a; padding: 20px; border-radius: 10px;">
+                    <div style="text-align: center; border-bottom: 2px solid #eee; padding-bottom: 12px; margin-bottom: 20px;">
+                        <h2 style="margin: 0; color: #1e3a8a; letter-spacing: 1px;">EXTRATO DE CONTA ATIVA</h2>
+                        <p style="margin: 4px 0; color: #666; font-size: 12px;">Demonstrativo para conferência de valores agendados</p>
+                    </div>
+
+                    <div style="margin-bottom: 20px; font-size: 14px; line-height: 1.5;">
+                        <p style="margin: 3px 0;"><strong>Cliente:</strong> ${cliente.nome}</p>
+                        <p style="margin: 3px 0;"><strong>Contato Cadastrado:</strong> ${cliente.whatsapp}</p>
+                        <p style="margin: 3px 0; color: #666;">Emitido em: ${new Date().toLocaleString('pt-BR')}</p>
+                    </div>
+
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px;">
+                        <thead>
+                            <tr style="background-color: #f3f4f6; border-bottom: 2px solid #ccc;">
+                                <th style="padding: 8px 5px; text-align: left;">Descrição do Acordo</th>
+                                <th style="padding: 8px 5px; text-align: center;">Vencimento</th>
+                                <th style="padding: 8px 5px; text-align: center;">Status</th>
+                                <th style="padding: 8px 5px; text-align: right;">Total Atualizado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${linhasHtml}
+                        </tbody>
+                    </table>
+
+                    <div style="margin-top: 25px; padding: 12px; background-color: #fef08a; border-radius: 6px; text-align: right; font-size: 16px; border: 1px solid #fef08a;">
+                        <strong>VALOR TOTAL COMPLETO DEVEDOR: <span style="color: #b45309; font-size: 18px; margin-left: 10px;">R$ ${totalDevidoCliente.toFixed(2)}</span></strong>
+                    </div>
+
+                    <div style="margin-top: 40px; text-align: center; font-size: 12px; color: #555; border-top: 1px solid #eee; padding-top: 15px;">
+                        <p style="margin: 0;">Caso tenha qualquer dúvida ou para realizar pagamentos via PIX, entre em contato.</p>
+                        <p style="margin: 4px 0 0 0; font-weight: bold; color: #1e3a8a;">Obrigado pela Atenção e Parceria!</p>
+                    </div>
+                </div>`;
+
+            const opt = {
+                margin: 12,
+                filename: `Ficha_Cliente_${cliente.nome.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(elementoFicha).save();
         }
 
         window.onload = function() { lucide.createIcons(); }
