@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Total Controle - SaaS Pro</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@0.475.0/dist/umd/lucide.min.js"></script>
+    <style>
+        .active-tab { color: #3b82f6; border-top: 2px solid #3b82f6; }
+        .hidden-panel { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans pb-24">
+
+    <!-- TELA DE LOGIN / AUTO-CADASTRO / BLOQUEIO / PAINEL OPERACIONAL -->
+    <div id="login-screen" class="fixed inset-0 bg-gray-900 z-[100] flex flex-col items-center justify-center p-4">
+        
+        <!-- BOTÃO OCULTO DA ENGRENAGEM OPERACIONAL -->
+        <div class="absolute top-4 right-4">
+            <button onclick="acessarPainelOperacional()" class="text-gray-600 hover:text-gray-400 p-2 rounded-full transition-colors cursor-pointer" title="Operacional">
+                <i data-lucide="settings" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- FORMULÁRIO DE LOGIN NORMAL -->
+        <div id="login-box-normal" class="bg-gray-800 p-6 rounded-2xl border border-gray-700 w-full max-w-sm text-center space-y-4 shadow-2xl">
+            <div class="flex justify-center text-blue-500">
+                <i data-lucide="shield" class="w-12 h-12"></i>
+            </div>
+            <h2 class="text-xl font-bold text-gray-200">Área de Acesso</h2>
+            <p class="text-xs text-gray-400">Insira suas credenciais para acessar o painel</p>
+            
+            <div class="space-y-2 text-left">
+                <label class="text-xs text-gray-400">Usuário</label>
+                <input type="text" id="login-user" placeholder="Digite seu usuário" class="w-full bg-gray-700 p-3 rounded-xl border border-gray-600 focus:outline-none focus:border-blue-500 text-white text-sm">
+                
+                <label class="text-xs text-gray-400">Senha</label>
+                <input type="password" id="login-pass" placeholder="••••••••" class="w-full bg-gray-700 p-3 rounded-xl border border-gray-600 focus:outline-none focus:border-blue-500 text-white text-sm">
+            </div>
+            
+            <button onclick="verificarLoginSaaS()" class="w-full bg-blue-600 hover:bg-blue-700 py-3 rounded-xl font-bold transition-colors cursor-pointer mt-2">
+                Entrar no Sistema
+            </button>
+
+            <div class="pt-2">
+                <button onclick="alternarFormularios('cadastro')" class="text-sm font-semibold text-blue-400 hover:underline cursor-pointer">
+                    Não tem uma conta? Criar Novo Sistema
+                </button>
+            </div>
+
+            <!-- Rodapé de Créditos Destacado -->
+            <div class="text-xs text-gray-400 pt-3 border-t border-gray-700/60 mt-1">
+                Desenvolvido por: <span class="text-blue-400 font-bold text-sm block mt-0.5 tracking-wide">Pedro Cajado • 63 99997-3657</span>
+            </div>
+        </div>
+
+        <!-- FORMULÁRIO DE AUTO-CADASTRO -->
+        <div id="login-box-cadastro" class="bg-gray-800 p-6 rounded-2xl border border-blue-500/40 w-full max-w-sm text-center space-y-4 shadow-2xl hidden-panel">
+            <div class="flex justify-center text-blue-400">
+                <i data-lucide="user-plus" class="w-12 h-12"></i>
+            </div>
+            <h2 class="text-xl font-bold text-gray-200">Criar Seu Sistema</h2>
+            <p class="text-xs text-gray-400">Defina seus dados para começar imediatamente</p>
+            
+            <div class="space-y-2 text-left">
+                <label class="text-xs text-gray-400">Seu Nome Completo / Empresa</label>
+                <input type="text" id="cad-nome" placeholder="Ex: João Neto" class="w-full bg-gray-700 p-3 rounded-xl border border-gray-600 focus:outline-none focus:border-blue-500 text-white text-sm">
+                
+                <label class="text-xs text-gray-400">Escolha um Usuário (Sem espaços)</label>
+                <input type="text" id="cad-user" placeholder="Ex: joaoneto" class="w-full bg-gray-700 p-3 rounded-xl border border-gray-600 focus:outline-none focus:border-blue-500 text-white text-sm">
+                
+                <label class="text-xs text-gray-400">Escolha uma Senha</label>
+                <input type="password" id="cad-pass" placeholder="Ex: 1212" class="w-full bg-gray-700 p-3 rounded-xl border border-gray-600 focus:outline-none focus:border-blue-500 text-white text-sm">
+            </div>
+            
+            <button onclick="autoCriarEEntrar()" class="w-full bg-green-600 hover:bg-green-700 py-3 rounded-xl font-bold transition-colors cursor-pointer">
+                Inicializar Sistema
+            </button>
+
+            <div class="pt-1">
+                <button onclick="alternarFormularios('login')" class="text-xs text-gray-400 hover:underline cursor-pointer">
+                    Voltar para o Login
+                </button>
+            </div>
+        </div>
+
+        <!-- TELA DE BLOQUEIO -->
+        <div id="login-box-expirado" class="bg-gray-800 p-6 rounded-2xl border-2 border-red-500/50 w-full max-w-sm text-center space-y-5 shadow-2xl hidden-panel">
+            <div class="flex justify-center text-red-500 animate-bounce">
+                <i data-lucide="lock" class="w-14 h-14"></i>
+            </div>
+            <div class="space-y-1">
+                <h2 class="text-xl font-bold text-red-400">Acesso Bloqueado!</h2>
+                <p class="text-sm text-gray-300 font-medium">Seu plano ou período de teste expirou.</p>
+            </div>
+            
+            <p class="text-xs text-gray-400 bg-gray-900/50 p-3 rounded-xl border border-gray-700">
+                Para reativar o seu sistema, atualizar sua licença e liberar seus dados com segurança, entre em contato imediatamente com o administrador.
+            </p>
+
+            <a id="btn-renovar-whatsapp" href="#" target="_blank" class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-bold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-green-900/20 text-sm">
+                <i data-lucide="message-circle"></i> Falar com Pedro Cajado (Renovar)
+            </a>
+
+            <button onclick="alternarFormularios('login')" class="text-xs text-gray-500 hover:text-gray-400 underline cursor-pointer block mx-auto">
+                Tentar outro usuário
+            </button>
+        </div>
+
+        <!-- PAINEL OPERACIONAL SECRETO (MONITOR DE USUÁRIOS ONLINE/ATRASADOS) -->
+        <div id="login-box-operacional" class="bg-gray-800 p-5 rounded-2xl border border-yellow-500 w-full max-w-md text-left space-y-4 shadow-2xl hidden-panel">
+            <div class="flex items-center gap-2 text-yellow-500 border-b border-gray-700 pb-2">
+                <i data-lucide="terminal"></i>
+                <h2 class="text-base font-bold">Painel Operacional Administrativo</h2>
+            </div>
+            
+            <div class="space-y-2">
+                <span class="text-xs text-gray-400 font-medium block border-b border-gray-700/50 pb-1">🚦 Status dos Clientes do Sistema:</span>
+                <div id="lista-clientes-SaaS-status" class="space-y-1.5 max-h-40 overflow-y-auto text-xs">
+                    <!-- Gerado dinamicamente com bolinha Verde para Online e Vermelha para Bloqueado -->
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-gray-700">
+                <span class="text-xs text-gray-400 font-medium">Códigos do GitHub:</span>
+                <div id="operacional-logs" class="w-full bg-gray-900 p-3 rounded-xl border border-gray-700 text-[11px] font-mono max-h-40 overflow-y-auto space-y-3"></div>
+            </div>
+
+            <button onclick="alternarFormularios('login')" class="w-full bg-gray-700 hover:bg-gray-600 py-2.5 rounded-xl font-bold text-sm transition-colors cursor-pointer">
+                Fechar Painel Operacional
+            </button>
+        </div>
+
+    </div>
+
+    <!-- CONTEÚDO PRINCIPAL DO APP -->
+    <div id="app-content" class="hidden-panel">
+        <!-- HEADER -->
+        <header class="bg-gray-800 p-4 sticky top-0 z-50 border-b border-gray-700 shadow-md">
+            <div class="flex justify-between items-center max-w-md mx-auto">
+                <div>
+                    <h1 class="text-base font-bold tracking-wider text-blue-400 flex items-center gap-2">
+                        <i data-lucide="shield-check"></i> TOTAL CONTROLE
+                    </h1>
+                    <p class="text-[10px] text-gray-400">Cliente: <span id="sessao-usuario" class="text-white font-medium"></span> | Licença até: <span id="sessao-validades" class="text-yellow-400"></span></p>
+                </div>
+                <button onclick="deslogar()" class="text-xs bg-gray-700 hover:bg-red-600 text-gray-300 hover:text-white px-2 py-1 rounded transition-colors cursor-pointer">Sair</button>
+            </div>
+        </header>
+
+        <!-- NOTIFICAÇÕES -->
+        <div id="alert-container" class="max-w-md mx-auto px-4 mt-2"></div>
+
+        <main class="max-w-md mx-auto px-4 mt-4">
+            <!-- PANEL 1: DASHBOARD -->
+            <section id="panel-dashboard" class="space-y-4">
+                <h2 class="text-lg font-semibold text-gray-300">Resumo Geral</h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-gray-800 p-3 rounded-xl border border-gray-700">
+                        <p class="text-xs text-gray-400">Total Emprestado (Capital)</p>
+                        <p class="text-lg font-bold text-blue-400" id="dash-emprestado">R$ 0,00</p>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl border border-gray-700">
+                        <p class="text-xs text-gray-400">Lucro Acumulado</p>
+                        <p class="text-lg font-bold text-green-400" id="dash-lucro">R$ 0,00</p>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl border border-gray-700">
+                        <p class="text-xs text-gray-400">Total à Receber (Saldo)</p>
+                        <p class="text-lg font-bold text-yellow-400" id="dash-saldo">R$ 0,00</p>
+                    </div>
+                    <div class="bg-gray-800 p-3 rounded-xl border border-gray-700">
+                        <p class="text-xs text-gray-400">Em Atraso ⚠️</p>
+                        <p class="text-lg font-bold text-red-400" id="dash-atraso">0</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                    <h3 class="text-sm font-semibold mb-2 flex items-center gap-2 text-yellow-500">
+                        <i data-lucide="bell-ring" class="w-4 h-4"></i> Cobranças Urgentes (Hoje/Atrasados)
+                    </h3>
+                    <div id="lista-urgente" class="space-y-2 max-h-48 overflow-y-auto text-sm"></div>
+                </div>
+            </section>
+
+            <!-- PANEL 2: CLIENTES -->
+            <section id="panel-clientes" class="hidden-panel space-y-4">
+                <h2 class="text-lg font-semibold">Novo Cliente</h2>
+                <form id="form-cliente" class="bg-gray-800 p-4 rounded-xl border border-gray-700 space-y-3">
+                    <input type="text" id="cli-nome" placeholder="Nome Completo" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white">
+                    <input type="tel" id="cli-whatsapp" placeholder="WhatsApp (Apenas números)" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white">
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 py-2.5 rounded font-medium transition-colors cursor-pointer">Salvar Cliente</button>
+                </form>
+                <h3 class="text-md font-semibold pt-2">Clientes Cadastrados</h3>
+                <div id="lista-clientes-cadastrados" class="space-y-2"></div>
+            </section>
+
+            <!-- PANEL 3: LANÇAR OPERAÇÃO -->
+            <section id="panel-operacao" class="hidden-panel space-y-4">
+                <h2 class="text-lg font-semibold">Lançar Novo Empréstimo</h2>
+                <form id="form-emprestimo" class="bg-gray-800 p-4 rounded-xl border border-gray-700 space-y-3">
+                    <div>
+                        <label class="text-xs text-gray-400">Selecionar Cliente</label>
+                        <select id="emp-cliente" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-xs text-gray-400">Valor Emprestado (R$)</label>
+                            <input type="number" id="emp-valor" step="0.01" placeholder="Ex: 1000" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white" oninput="calcularJurosAutomatico()">
+                        </div>
+                        <div>
+                            <label class="text-xs text-gray-400">Porcentagem Juros (%)</label>
+                            <input type="number" id="emp-porcentagem" step="0.1" placeholder="Ex: 5" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white" oninput="calcularJurosAutomatico()">
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-gray-700 p-2.5 rounded">
+                            <span class="text-gray-400 block">Lucro Próprio:</span>
+                            <strong class="text-green-400 text-sm" id="emp-lucro-preview">R$ 0,00</strong>
+                        </div>
+                        <div class="bg-gray-700 p-2.5 rounded">
+                            <span class="text-gray-400 block">Total de Retorno:</span>
+                            <strong class="text-blue-400 text-sm" id="emp-retorno-preview">R$ 0,00</strong>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs text-gray-400">Data e Hora do Vencimento</label>
+                        <input type="datetime-local" id="emp-vencimento" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white">
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 py-2.5 rounded font-medium transition-colors cursor-pointer">Confirmar Empréstimo</button>
+                </form>
+            </section>
+
+            <!-- PANEL 4: RECEBIMENTOS -->
+            <section id="panel-recebimentos" class="hidden-panel space-y-4">
+                <h2 class="text-lg font-semibold">Registrar Pagamento / "AV"</h2>
+                <form id="form-pagamento" class="bg-gray-800 p-4 rounded-xl border border-gray-700 space-y-3">
+                    <div>
+                        <label class="text-xs text-gray-400">Selecione o Empréstimo Ativo</label>
+                        <select id="pag-emprestimo" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white"></select>
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-400">Valor Pago pelo Cliente (R$)</label>
+                        <input type="number" id="pag-valor" step="0.01" placeholder="Ex: 500" required class="w-full bg-gray-700 p-2.5 rounded border border-gray-600 focus:outline-none focus:border-blue-500 text-sm text-white">
+                    </div>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 py-2.5 rounded font-medium transition-colors cursor-pointer">Abater Saldo e Recalcular</button>
+                </form>
+            </section>
+
+            <!-- PANEL 5: VENCIMENTOS (PRAZOS) -->
+            <section id="panel-vencimentos" class="hidden-panel space-y-4">
+                <div class="flex items-center gap-2 bg-gray-800 p-2 rounded-xl border border-gray-700">
+                    <i data-lucide="search" class="text-gray-400 ml-2"></i>
+                    <input type="text" id="busca-vencimento" placeholder="Buscar por cliente..." class="w-full bg-transparent p-2 focus:outline-none text-sm text-white" oninput="renderizarVencimentos()">
+                </div>
+                <div class="flex gap-2 text-xs">
+                    <button onclick="filtrarVencimentos('todos')" class="flex-1 bg-gray-800 py-2 rounded border border-gray-700 cursor-pointer" id="btn-f-todos">Todos</button>
+                    <button onclick="filtrarVencimentos('atrasados')" class="flex-1 bg-gray-800 py-2 rounded border border-gray-700 text-red-400 cursor-pointer" id="btn-f-atrasados">Atrasados</button>
+                    <button onclick="filtrarVencimentos('ativos')" class="flex-1 bg-gray-800 py-2 rounded border border-gray-700 text-blue-400 cursor-pointer" id="btn-f-ativos">Em Dia</button>
+                </div>
+                <div id="lista-vencimentos-cards" class="space-y-3"></div>
+            </section>
+
+            <!-- PANEL 6: HISTÓRICO E RELATÓRIOS -->
+            <section id="panel-relatorios" class="hidden-panel space-y-4">
+                <h2 class="text-lg font-semibold">Movimentações e Relatórios</h2>
+                
+                <!-- COMPROVANTE GERAL VIA IMAGEM RÁPIDA -->
+                <button onclick="compartilharRelatorioGeralImagem()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+                    <i data-lucide="share-2"></i> Enviar Relatório Geral (Foto WhatsApp)
+                </button>
+
+                <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 text-sm">
+                    <p class="font-semibold mb-2">Resumo de Hoje</p>
+                    <div class="flex justify-between border-b border-gray-700 py-1"><span>Entradas/AV de Hoje:</span> <span id="rel-entradas" class="text-green-400 font-bold">R$ 0,00</span></div>
+                    <div class="flex justify-between py-1"><span>Capital Saído Hoje:</span> <span id="rel-saidas" class="text-blue-400 font-bold">R$ 0,00</span></div>
+                </div>
+                
+                <div class="flex justify-between items-center pt-2">
+                    <h3 class="text-md font-semibold">Histórico Geral de Ações</h3>
+                    <button onclick="limparHistorico()" class="text-xs bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded transition-colors flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="trash" class="w-3 h-3"></i> Limpar Histórico
+                    </button>
+                </div>
+                <div id="historico-log" class="space-y-2 max-h-80 overflow-y-auto text-xs"></div>
+            </section>
+        </main>
+
+        <!-- NAVEGAÇÃO INFERIOR -->
+        <nav class="fixed bottom-0 left-0 right-0 bg-gray-800 border-t border-gray-700 shadow-2xl z-50">
+            <div class="flex justify-around max-w-md mx-auto py-2 text-gray-400 text-[10px]">
+                <button onclick="switchTab('dashboard', this)" class="flex flex-col items-center gap-1 active-tab py-1 px-2 cursor-pointer">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Dash</span>
+                </button>
+                <button onclick="switchTab('clientes', this)" class="flex flex-col items-center gap-1 py-1 px-2 cursor-pointer">
+                    <i data-lucide="users" class="w-5 h-5"></i><span>Clientes</span>
+                </button>
+                <button onclick="switchTab('operacao', this)" class="flex flex-col items-center gap-1 py-1 px-2 cursor-pointer">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i><span>Lançar</span>
+                </button>
+                <button onclick="switchTab('recebimentos', this)" class="flex flex-col items-center gap-1 py-1 px-2 cursor-pointer">
+                    <i data-lucide="dollar-sign" class="w-5 h-5"></i><span>"AV"</span>
+                </button>
+                <button onclick="switchTab('vencimentos', this)" class="flex flex-col items-center gap-1 py-1 px-2 cursor-pointer">
+                    <i data-lucide="calendar" class="w-5 h-5"></i><span>Prazos</span>
+                </button>
+                <button onclick="switchTab('relatorios', this)" class="flex flex-col items-center gap-1 py-1 px-2 cursor-pointer">
+                    <i data-lucide="file-text" class="w-5 h-5"></i><span>Histórico</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- SCRIPT CORE -->
+    <script>
+        const BANCO_USUARIOS = [
+            { usuario: "admin", senha: "123", clienteNome: "Administrador Geral", expiracao: "2026-12-31" },
+            { usuario: "cliente2", senha: "321", clienteNome: "Empresa Parceira", expiracao: "2026-06-10" },
+            { usuario: "joaoneto", senha: "1212", clienteNome: "João Neto", expiracao: "2026-05-09" } 
+        ];
+
+        let usuarioLogadoAtivo = "";
+        let usuarioSaaSOnline = ""; // Armazena quem está logado no momento
+        let clientes = [];
+        let emprestimos = [];
+        let historico = [];
+        let filtroAtual = 'todos';
+
+        function verificarLoginSaaS() {
+            const userIn = document.getElementById('login-user').value.trim().toLowerCase();
+            const passIn = document.getElementById('login-pass').value.trim();
+
+            const contaEncontrada = BANCO_USUARIOS.find(u => u.usuario === userIn && u.senha === passIn);
+
+            if (!contaEncontrada) {
+                const localTemp = localStorage.getItem(`SaaS_AutoConta_${userIn}`);
+                if(localTemp) {
+                    const cLocal = JSON.parse(localTemp);
+                    if(cLocal.senha === passIn) {
+                        usuarioSaaSOnline = cLocal.usuario;
+                        entrarNoSistema(cLocal.usuario, cLocal.clienteNome, "Conta em Ativação");
+                        return;
+                    }
+                }
+                alert("Usuário ou senha incorretos!");
+                return;
+            }
+
+            const hoje = new Date(); hoje.setHours(0,0,0,0);
+            const partesData = contaEncontrada.expiracao.split('-');
+            const dataExpira = new Date(partesData[0], partesData[1] - 1, partesData[2]);
+            dataExpira.setHours(0,0,0,0);
+
+            if (hoje > dataExpira) {
+                const dataFormatada = `${partesData[2]}/${partesData[1]}/${partesData[0]}`;
+                const msgWhats = encodeURIComponent(`Olá Pedro Cajado, meu acesso como usuário (${contaEncontrada.usuario}) expirou em ${dataFormatada}. Gostaria de solicitar a ativação/renovação del meu sistema.`);
+                document.getElementById('btn-renovar-whatsapp').setAttribute('href', `https://wa.me/5563999973657?text=${msgWhats}`);
+
+                document.getElementById('login-box-normal').classList.add('hidden-panel');
+                document.getElementById('login-box-cadastro').classList.add('hidden-panel');
+                document.getElementById('login-box-operacional').classList.add('hidden-panel');
+                document.getElementById('login-box-expirado').classList.remove('hidden-panel');
+                lucide.createIcons();
+                return;
+            }
+
+            usuarioSaaSOnline = contaEncontrada.usuario;
+            entrarNoSistema(contaEncontrada.usuario, contaEncontrada.clienteNome, `${partesData[2]}/${partesData[1]}/${partesData[0]}`);
+        }
+
+        function entrarNoSistema(usuario, nome, dataValidade) {
+            usuarioLogadoAtivo = usuario;
+            document.getElementById('sessao-usuario').innerText = nome;
+            document.getElementById('sessao-validades').innerText = dataValidade;
+
+            carregarDadosLocails();
+
+            document.getElementById('login-screen').classList.add('hidden-panel');
+            document.getElementById('app-content').classList.remove('hidden-panel');
+            atualizarTelas();
+        }
+
+        function autoCriarEEntrar() {
+            const nome = document.getElementById('cad-nome').value.trim();
+            const user = document.getElementById('cad-user').value.trim().toLowerCase().replace(/\s+/g, '');
+            const pass = document.getElementById('cad-pass').value.trim();
+
+            if (!nome || !user || !pass) {
+                alert("Por favor, preencha todos os campos!");
+                return;
+            }
+
+            const agora = new Date();
+            const dataCriacao = agora.toLocaleString('pt-BR');
+            const estruturaCodigo = `{ usuario: "${user}", senha: "${pass}", clienteNome: "${nome}", expiracao: "2026-06-18" },`;
+
+            const novoLog = { data: dataCriacao, usuario: user, nome: nome, linhaCodigo: estruturaCodigo };
+
+            localStorage.setItem(`SaaS_AutoConta_${user}`, JSON.stringify({ usuario: user, senha: pass, clienteNome: nome }));
+            
+            let logsAtuais = [];
+            try { logsAtuais = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || []; } catch(e) { logsAtuais = []; }
+            
+            logsAtuais.unshift(novoLog);
+            localStorage.setItem('SaaS_Logs_Array_Operacionais', JSON.stringify(logsAtuais));
+
+            alert("Sistema inicializado com sucesso!");
+            usuarioSaaSOnline = user;
+            entrarNoSistema(user, nome, "Periodo Inicial");
+        }
+
+        function renderizarPainelOperacionalLogs() {
+            // 1. Renderiza os Status Online / Bloqueado dos clientes
+            const containerStatus = document.getElementById('lista-clientes-SaaS-status');
+            if(containerStatus) {
+                containerStatus.innerHTML = "";
+                const hoje = new Date(); hoje.setHours(0,0,0,0);
+
+                BANCO_USUARIOS.forEach(u => {
+                    const partesData = u.expiracao.split('-');
+                    const dataExpira = new Date(partesData[0], partesData[1] - 1, partesData[2]);
+                    dataExpira.setHours(0,0,0,0);
+                    
+                    let statusHtml = "";
+                    if (hoje > dataExpira) {
+                        statusHtml = `<span class="bg-red-900/60 text-red-300 border border-red-700/50 px-2 py-0.5 rounded font-bold text-[10px]">🔴 BLOQUEADO (EXPIRADO)</span>`;
+                    } else if (u.usuario === usuarioSaaSOnline) {
+                        statusHtml = `<span class="bg-green-950 text-green-400 border border-green-600/50 px-2 py-0.5 rounded font-bold text-[10px] animate-pulse">🟢 ONLINE AGORA</span>`;
+                    } else {
+                        statusHtml = `<span class="bg-gray-700 text-gray-300 px-2 py-0.5 rounded text-[10px]">⚪ Offline</span>`;
+                    }
+
+                    containerStatus.innerHTML += `
+                        <div class="bg-gray-900/60 p-2 rounded-xl border border-gray-700/60 flex justify-between items-center">
+                            <div>
+                                <span class="font-bold text-white">${u.clienteNome}</span> 
+                                <span class="text-gray-400 text-[10px]">(${u.usuario})</span>
+                            </div>
+                            <div>${statusHtml}</div>
+                        </div>`;
+                });
+            }
+
+            // 2. Linhas do GitHub normais
+            const container = document.getElementById('operacional-logs');
+            if(!container) return; container.innerHTML = "";
+
+            let logs = [];
+            try { logs = JSON.parse(localStorage.getItem('SaaS_Logs_Array_Operacionais')) || []; } catch(e) { logs = []; }
+
+            if(logs.length === 0) {
+                container.innerHTML = `<div class="text-gray-500 text-center py-2">Nenhum usuário criado neste dispositivo ainda.</div>`;
+                return;
+            }
+
+            logs.forEach((log, index) => {
+                const inputId = `input-copia-${index}`;
+                container.innerHTML += `
+                    <div class="bg-gray-800 p-3 rounded-lg border border-gray-700 space-y-2">
+                        <div class="flex justify-between text-gray-400 text-[10px]">
+                            <span>👤 ${log.nome} (${log.usuario})</span>
+                            <span>📅 ${log.data}</span>
+                        </div>
+                        <div class="bg-black/40 p-2 rounded text-green-400 break-all select-all font-mono text-[10px]">
+                            ${log.linhaCodigo}
+                        </div>
+                        <textarea id="${inputId}" class="sr-only">${log.linhaCodigo}</textarea>
+                        <button onclick="copiarLinhaCodigo('${inputId}', this)" class="w-full bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold py-1.5 px-2 rounded transition-colors flex items-center justify-center gap-1 cursor-pointer">
+                            <i data-lucide="copy" class="w-3 h-3"></i> <span>Copiar Linha</span>
+                        </button>
+                    </div>`;
+            });
+            lucide.createIcons();
+        }
+
+        function copiarLinhaCodigo(inputId, elementoBotao) {
+            const campoTexto = document.getElementById(inputId);
+            if (!campoTexto) return;
+            campoTexto.select();
+            campoTexto.setSelectionRange(0, 99999); 
+            try {
+                navigator.clipboard.writeText(campoTexto.value).then(() => { sucessoCopia(elementoBotao); })
+                .catch(() => { document.execCommand('copy'); sucessoCopia(elementoBotao); });
+            } catch (err) { document.execCommand('copy'); sucessoCopia(elementoBotao); }
+        }
+
+        function sucessoCopia(btn) {
+            const span = btn.querySelector('span');
+            const originalText = span.innerText;
+            btn.classList.remove('bg-green-600', 'hover:bg-green-700');
+            btn.classList.add('bg-blue-600'); span.innerText = "Copiado com Sucesso!";
+            setTimeout(() => {
+                btn.classList.remove('bg-blue-600'); btn.classList.add('bg-green-600', 'hover:bg-green-700');
+                span.innerText = originalText;
+            }, 1500);
+        }
+
+        function acessarPainelOperacional() {
+            const senhaMestre = prompt("Digite a senha operacional para acessar os registros:");
+            if (senhaMestre === "4455") {
+                document.getElementById('login-box-normal').classList.add('hidden-panel');
+                document.getElementById('login-box-cadastro').classList.add('hidden-panel');
+                document.getElementById('login-box-expirado').classList.add('hidden-panel');
+                renderizarPainelOperacionalLogs();
+                document.getElementById('login-box-operacional').classList.remove('hidden-panel');
+                lucide.createIcons();
+            } else if (senhaMestre !== null) { alert("Senha inválida!"); }
+        }
+
+        function alternarFormularios(tela) {
+            document.getElementById('login-box-normal').classList.add('hidden-panel');
+            document.getElementById('login-box-cadastro').classList.add('hidden-panel');
+            document.getElementById('login-box-expirado').classList.add('hidden-panel');
+            document.getElementById('login-box-operacional').classList.add('hidden-panel');
+
+            if (tela === 'login') document.getElementById('login-box-normal').classList.remove('hidden-panel');
+            if (tela === 'cadastro') document.getElementById('login-box-cadastro').classList.remove('hidden-panel');
+            lucide.createIcons();
+        }
+
+        function deslogar() {
+            usuarioLogadoAtivo = ""; usuarioSaaSOnline = ""; alternarFormularios('login');
+            document.getElementById('login-user').value = ""; document.getElementById('login-pass').value = "";
+            document.getElementById('app-content').classList.add('hidden-panel'); document.getElementById('login-screen').classList.remove('hidden-panel');
+        }
+
+        function salvarDadosLocails() {
+            if(!usuarioLogadoAtivo) return;
+            localStorage.setItem(`SaaS_clientes_${usuarioLogadoAtivo}`, JSON.stringify(clientes));
+            localStorage.setItem(`SaaS_emp_${usuarioLogadoAtivo}`, JSON.stringify(emprestimos));
+            localStorage.setItem(`SaaS_hist_${usuarioLogadoAtivo}`, JSON.stringify(historico));
+        }
+
+        function carregarDadosLocails() {
+            clientes = JSON.parse(localStorage.getItem(`SaaS_clientes_${usuarioLogadoAtivo}`)) || [];
+            emprestimos = JSON.parse(localStorage.getItem(`SaaS_emp_${usuarioLogadoAtivo}`)) || [];
+            historico = JSON.parse(localStorage.getItem(`SaaS_hist_${usuarioLogadoAtivo}`)) || [];
+        }
+
+        function atualizarTelas() {
+            if (document.getElementById('app-content').classList.contains('hidden-panel')) return;
+            atualizarDashboard(); carregarSelects(); renderizarClientesCadastrados(); renderizarVencimentos(); renderizarRelatorios(); lucide.createIcons();
+        }
+
+        function switchTab(panelId, element) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden-panel'));
+            const targetPanel = document.getElementById(`panel-${panelId}`);
+            if(targetPanel) targetPanel.classList.remove('hidden-panel');
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active-tab'));
+            element.classList.add('active-tab');
+            atualizarTelas();
+        }
+
+        document.getElementById('form-cliente').addEventListener('submit', function(e){
+            e.preventDefault();
+            const nome = document.getElementById('cli-nome').value.trim();
+            const whatsapp = document.getElementById('cli-whatsapp').value.trim();
+            if(!nome || !whatsapp) return;
+            clientes.push({ id: Date.now(), nome, whatsapp });
+            registrarHistorico(`Cliente ${nome} cadastrado.`, 'cadastro', 0);
+            this.reset(); salvarDadosLocails(); atualizarTelas();
+        });
+
+        function renderizarClientesCadastrados() {
+            const container = document.getElementById('lista-clientes-cadastrados');
+            if(!container) return; container.innerHTML = '';
+            if(clientes.length === 0) { container.innerHTML = '<p class="text-xs text-gray-500 text-center">Nenhum cliente cadastrado.</p>'; return; }
+            clientes.forEach(c => {
+                const temEmprestimo = emprestimos.some(e => e.clienteId == c.id && e.status !== 'pago');
+                container.innerHTML += `
+                    <div class="bg-gray-800 p-3 rounded-lg border border-gray-700 flex justify-between items-center text-sm">
+                        <div class="flex-1 min-w-0 pr-2">
+                            <p class="font-bold truncate">${c.nome}</p>
+                            <p class="text-xs text-gray-400">WhatsApp: ${c.whatsapp}</p>
+                        </div>
+                        <div class="flex gap-1.5 shrink-0">
+                            ${temEmprestimo ? `<button onclick="compartilharFichaClienteImagem(${c.id})" class="bg-blue-600 hover:bg-blue-700 p-1.5 rounded flex items-center justify-center cursor-pointer" title="Foto WhatsApp"><i data-lucide="camera" class="w-4 h-4 text-white"></i></button>` : ''}
+                            <a href="https://wa.me/55${c.whatsapp}" target="_blank" class="bg-green-600 p-1.5 rounded flex items-center justify-center"><i data-lucide="message-square" class="w-4 h-4"></i></a>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function calcularJurosAutomatico() {
+            const valorBase = parseFloat(document.getElementById('emp-valor').value) || 0;
+            const porcentagem = parseFloat(document.getElementById('emp-porcentagem').value) || 0;
+            document.getElementById('emp-lucro-preview').innerText = `R$ ${(valorBase * (porcentagem / 100)).toFixed(2)}`;
+            document.getElementById('emp-retorno-preview').innerText = `R$ ${(valorBase + (valorBase * (porcentagem / 100))).toFixed(2)}`;
+        }
+
+        document.getElementById('form-emprestimo').addEventListener('submit', function(e){
+            e.preventDefault();
+            const clienteId = document.getElementById('emp-cliente').value;
+            const valorOriginal = parseFloat(document.getElementById('emp-valor').value);
+            const taxaPorcentagem = parseFloat(document.getElementById('emp-porcentagem').value);
+            const vencimento = document.getElementById('emp-vencimento').value;
+            const cliente = clientes.find(c => c.id == clienteId);
+            if(!cliente) return;
+
+            emprestimos.push({
+                id: Date.now(), clienteId, clienteNome: cliente.nome, valorBaseAtual: valorOriginal, taxaJuros: taxaPorcentagem,   
+                saldoDevedorTotal: valorOriginal + (valorOriginal * (taxaPorcentagem / 100)), vencimento, status: 'ativo'
+            });
+            registrarHistorico(`Empréstimo de R$ ${valorOriginal.toFixed(2)} para ${cliente.nome}`, 'emprestimo', valorOriginal);
+            this.reset(); salvarDadosLocails(); atualizarTelas();
+        });
+
+        document.getElementById('form-pagamento').addEventListener('submit', function(e){
+            e.preventDefault();
+            const empId = document.getElementById('pag-emprestimo').value;
+            const valorPago = parseFloat(document.getElementById('pag-valor').value);
+            const emp = emprestimos.find(item => item.id == empId);
+            if(!emp) return;
+
+            if (valorPago >= emp.saldoDevedorTotal) {
+                const final = emp.saldoDevedorTotal;
+                emp.saldoDevedorTotal = 0; emp.valorBaseAtual = 0; emp.status = 'pago';
+                registrarHistorico(`Recebimento TOTAL de R$ ${final.toFixed(2)} de ${emp.clienteNome}.`, 'recebimento', final);
+            } else {
+                emp.saldoDevedorTotal -= valorPago;
+                emp.valorBaseAtual = emp.saldoDevedorTotal / (1 + (emp.taxaJuros / 100));
+                registrarHistorico(`Recebimento Parcial de R$ ${valorPago.toFixed(2)} de ${emp.clienteNome}.`, 'recebimento', valorPago);
+            }
+            this.reset(); salvarDadosLocails(); atualizarTelas();
+        });
+
+        function carregarSelects() {
+            const selectCli = document.getElementById('emp-cliente');
+            if(selectCli) {
+                selectCli.innerHTML = '<option value="">Escolha...</option>';
+                clientes.forEach(c => selectCli.innerHTML += `<option value="${c.id}">${c.nome}</option>`);
+            }
+            const selectPag = document.getElementById('pag-emprestimo');
+            if(selectPag) {
+                selectPag.innerHTML = '<option value="">Escolha...</option>';
+                emprestimos.filter(e => e.status !== 'pago').forEach(e => {
+                    selectPag.innerHTML += `<option value="${e.id}">${e.clienteNome} (R$ ${e.saldoDevedorTotal.toFixed(2)})</option>`;
+                });
+            }
+        }
+
+        function atualizarDashboard() {
+            let totalEmprestado = 0, totalLucro = 0, totalSaldoDevedor = 0, totalAtrasadosCount = 0;
+            const agora = new Date(); let listaUrgenteHtml = '';
+
+            emprestimos.forEach(e => {
+                if(e.status !== 'pago') {
+                    totalEmprestado += e.valorBaseAtual;
+                    totalLucro += (e.valorBaseAtual * (e.taxaJuros / 100));
+                    totalSaldoDevedor += e.saldoDevedorTotal;
+                    const dataVenc = new Date(e.vencimento);
+                    if(dataVenc < agora) {
+                        e.status = 'atrasado'; totalAtrasadosCount++;
+                        listaUrgenteHtml += `
+                            <div class="text-xs bg-red-950/70 p-2 rounded border border-red-600/60 flex justify-between items-center animate-pulse">
+                                <span><strong class="text-red-400">⚠️ EM ATRASO:</strong> ${e.clienteNome}</span>
+                                <span class="font-bold text-red-300">R$ ${e.saldoDevedorTotal.toFixed(2)}</span>
+                            </div>`;
+                    }
+                }
+            });
+            document.getElementById('dash-emprestado').innerText = `R$ ${totalEmprestado.toFixed(2)}`;
+            document.getElementById('dash-lucro').innerText = `R$ ${totalLucro.toFixed(2)}`;
+            document.getElementById('dash-saldo').innerText = `R$ ${totalSaldoDevedor.toFixed(2)}`;
+            document.getElementById('dash-atraso').innerText = totalAtrasadosCount;
+            document.getElementById('lista-urgente').innerHTML = listaUrgenteHtml || '<p class="text-xs text-gray-500">Tudo em dia.</p>';
+        }
+
+        function filtrarVencimentos(tipo) { filtroAtual = tipo; renderizarVencimentos(); }
+        
+        function renderizarVencimentos() {
+            const container = document.getElementById('lista-vencimentos-cards'); if(!container) return; container.innerHTML = '';
+            let filtrados = emprestimos.filter(e => {
+                if(filtroAtual === 'atrasados') return e.status === 'atrasado';
+                if(filtroAtual === 'ativos') return e.status === 'ativo';
+                return true;
+            });
+            filtrados.forEach(e => {
+                const dataFormatada = new Date(e.vencimento).toLocaleString('pt-BR');
+                const isAtrasado = e.status === 'atrasado' && e.saldoDevedorTotal > 0;
+                
+                container.innerHTML += `
+                    <div class="p-4 rounded-xl border ${isAtrasado ? 'bg-red-950/40 border-red-600/70 text-red-200' : 'bg-gray-800 border-gray-700'} text-sm flex flex-col space-y-2">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold text-base flex items-center gap-1">
+                                    ${isAtrasado ? '<span class="text-red-500 animate-pulse">⚠️ EM ATRASO</span>' : ''} ${e.clienteNome}
+                                </h4>
+                                <p class="text-xs text-gray-400">Vencimento: ${dataFormatada}</p>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center pt-1 border-t border-gray-700/50">
+                            <span class="text-yellow-500 font-bold text-base">Saldo: R$ ${e.saldoDevedorTotal.toFixed(2)}</span>
+                            <div class="flex gap-2">
+                                <button onclick="compartilharFichaClienteImagem(${e.clienteId})" class="bg-blue-600 hover:bg-blue-700 p-1.5 rounded text-white flex items-center gap-1 text-xs cursor-pointer">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i> Foto WhatsApp
+                                </button>
+                            </div>
+                        </div>
+                    </div>`;
+            });
+            lucide.createIcons();
+        }
+        
+        function registrarHistorico(texto, tipo, valor) { historico.push({ data: new Date().toISOString(), texto }); salvarDadosLocails(); }
+        
+        function renderizarRelatorios() {
+            const logContainer = document.getElementById('historico-log'); if(!logContainer) return; logContainer.innerHTML = '';
+            [...historico].reverse().forEach(log => { logContainer.innerHTML += `<div class="text-xs p-1 border-b border-gray-800">${log.texto}</div>`; });
+        }
+        
+        function limparHistorico() { historico = []; salvarDadosLocails(); atualizarTelas(); }
+
+        // ==========================================
+        //  SISTEMA COMPARTILHAMENTO DE IMAGEM DIRETO (WHATSAPP)
+        // ==========================================
+        
+        function compartilharRelatorioGeralImagem() {
+            let totalEmprestado = 0, totalSaldoDevedor = 0;
+            let listaTexto = "";
+
+            emprestimos.forEach(e => {
+                if(e.status !== 'pago') {
+                    totalEmprestado += e.valorBaseAtual;
+                    totalSaldoDevedor += e.saldoDevedorTotal;
+                    listaTexto += `• ${e.clienteNome} - R$ ${e.saldoDevedorTotal.toFixed(2)} (${e.status === 'atrasado' ? '⚠️ ATRASADO' : 'Em dia'})\n`;
+                }
+            });
+
+            const textoFinalUrl = `📊 *TOTAL CONTROLE - RELATÓRIO GERAL*\n` +
+                                 `📅 Data: ${new Date().toLocaleDateString('pt-BR')}\n` +
+                                 `----------------------------------------\n` +
+                                 `💰 Capital na Rua: R$ ${totalEmprestado.toFixed(2)}\n` +
+                                 `📉 *TOTAL A RECEBER: R$ ${totalSaldoDevedor.toFixed(2)}*\n` +
+                                 `----------------------------------------\n` +
+                                 `📋 *SITUAÇÃO DOS DEVEDORES:*\n${listaTexto || 'Nenhum débito ativo.'}`;
+
+            window.open(`https://wa.me/?text=${encodeURIComponent(textoFinalUrl)}`, '_blank');
+        }
+
+        function compartilharFichaClienteImagem(clienteId) {
+            const cliente = clientes.find(c => c.id == clienteId);
+            if(!cliente) return;
+
+            const ficha = typeof emprestimos !== 'undefined' ? emprestimos.filter(e => e.clienteId == clienteId && e.status !== 'pago') : [];
+            let totalDevido = 0;
+            let parcelasTexto = "";
+
+            ficha.forEach(e => {
+                totalDevido += e.saldoDevedorTotal;
+                const dataVenc = new Date(e.vencimento).toLocaleDateString('pt-BR');
+                parcelasTexto += `👉 Vencimento: ${dataVenc} | Valor: R$ ${e.saldoDevedorTotal.toFixed(2)} (${e.status === 'atrasado' ? '❌ EM ATRASO' : '✅ EM DIA'})\n`;
+            });
+
+            const textoClienteUrl = `📄 *EXTRATO DE COBRANÇA - TOTAL CONTROLE*\n\n` +
+                                   `👤 *Cliente:* ${cliente.nome}\n` +
+                                   `📱 *Contato:* ${cliente.whatsapp}\n` +
+                                   `----------------------------------------\n` +
+                                   `${parcelasTexto}\n` +
+                                   `----------------------------------------\n` +
+                                   `⚠️ *TOTAL GERAL DEVEDOR: R$ ${totalDevido.toFixed(2)}*\n\n` +
+                                   `Chave PIX para pagamento disponível com administrador. Envie o comprovante!`;
+
+            window.open(`https://wa.me/55${cliente.whatsapp}?text=${encodeURIComponent(textoClienteUrl)}`, '_blank');
+        }
+
+        window.onload = function() { lucide.createIcons(); }
+    </script>
+</body>
+</html>
